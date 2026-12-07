@@ -6,7 +6,7 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
+        <button v-if="meta.creatable !== false" class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
@@ -88,6 +88,7 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
+      <span v-if="infoMessage" class="info-text">{{ infoMessage }}</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
   </section>
@@ -110,17 +111,21 @@ const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
+const infoMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+// 第二张卡统计待经办量（pending），第三张卡统计终态量；校准待办与预测模块
+// 的待补校准、待人工研判因此能各自进入不同经办状态展示。
+const terminalStatuses = ['已办结', '已恢复诊断', '已确认', '已撤回']
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
+  { label: meta.metrics[1], value: rows.value.filter((row) => row.pending).length },
   {
     label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
+    value: rows.value.filter((row) => terminalStatuses.includes(String(row.status))).length,
   },
 ])
 const statusSummary = computed(() =>
@@ -132,6 +137,7 @@ const statusSummary = computed(() =>
 
 function resetFilters() {
   filters.value = {}
+  infoMessage.value = ''
   void reload()
 }
 
@@ -167,11 +173,22 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  infoMessage.value = ''
+  let remark: string | undefined
+  // 暂缓诊断允许值班员写明暂缓原因；取消则沿用后端默认原因。
+  if (action === '暂缓诊断') {
+    remark = window.prompt(
+      '请填写暂缓诊断原因（该读数将转成可续办的校准待办，不会产生未知预测）',
+      '传感器读数缺少有效校准，暂缓故障诊断，待补校准后续办',
+    ) ?? undefined
+  }
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, remark)
     if (!result.ok) throw new Error(result.message)
+    infoMessage.value = result.message
     await reload()
   } catch (error) {
+    infoMessage.value = ''
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
 }

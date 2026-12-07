@@ -12,6 +12,7 @@ from app.services.sensor import SensorService
 from app.services.trend import TrendService
 from app.services.vibration import VibrationService
 from app.services.thermal import ThermalService
+from app.services.calibration import CalibrationService
 from app.services.lubrication import LubricationService
 from app.services.component import ComponentService
 from app.services.training import TrainingService
@@ -34,6 +35,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "trend": TrendService(),
     "vibration": VibrationService(),
     "thermal": ThermalService(),
+    "calibration": CalibrationService(),
     "lubrication": LubricationService(),
     "component": ComponentService(),
     "training": TrainingService(),

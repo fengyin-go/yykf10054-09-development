@@ -10,3 +10,12 @@ def classify(text:str)->dict[str,Any]:
     t=sum(scores.values());b=max(scores,key=scores.get)
     return{"category":b,"confidence":round(scores[b]/t,3)}
 def should_review(c:float,t:float=0.6)->bool:return c<t
+
+def to_number(value: Any) -> float | None:
+    """把登记值转成数值；空值或无法识别的文本返回 None，交由调用方决定状态。"""
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
